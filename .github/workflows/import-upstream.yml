@@ -20,6 +20,7 @@ jobs:
       - name: Import upstream history and apply noodle-cn commits
         env:
           BASE_SHA: 82d2921c52370f23f29086de81ccfb600939c037
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -eu
           cat .import/0001.p*.b64 | base64 -d | gunzip > /tmp/0001-feat.patch
