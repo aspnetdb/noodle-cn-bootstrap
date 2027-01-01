@@ -1,0 +1,39 @@
+name: import-upstream
+
+# One-shot bootstrap: import poteto/noodle history at the pinned base and
+# replay the noodle-cn provider commits on top, then publish main and the
+# feature branch. Triggered manually via workflow_dispatch; safe to re-run
+# (idempotent force-push of the same deterministic history).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Import upstream history and apply noodle-cn commits
+        env:
+          BASE_SHA: 82d2921c52370f23f29086de81ccfb600939c037
+        run: |
+          set -eu
+          cat .import/0001.p*.b64 | base64 -d | gunzip > /tmp/0001-feat.patch
+          base64 -d .import/0002.b64 | gunzip > /tmp/0002-docs.patch
+          git clone https://github.com/poteto/noodle.git upstream
+          git -C upstream checkout --detach "$BASE_SHA"
+          git -C upstream config user.name "github-actions[bot]"
+          git -C upstream config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C upstream am /tmp/0001-feat.patch /tmp/0002-docs.patch
+          git -C upstream remote add target "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git -C upstream push --force target HEAD:refs/heads/main
+          git -C upstream push target HEAD:refs/heads/feat/dsh-opencode-providers
+
+      - name: Summary
+        run: |
+          git -C upstream log --oneline -3
+          echo "pushed main and feat/dsh-opencode-providers"
